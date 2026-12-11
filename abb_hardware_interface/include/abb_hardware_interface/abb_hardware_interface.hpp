@@ -97,6 +97,8 @@ private:
   unsigned int stale_reads_ = kDisconnectDebounceReads;
   // URDF declares the egm/connected gpio; exported every read cycle.
   bool has_egm_gpio_ = false;
+  // URDF declares both egm/feedback_sequence and egm/feedback_time.
+  bool has_egm_feedback_gpio_ = false;
   std::vector<double> last_positions_;
   int unchanged_count_ = 0;
 };

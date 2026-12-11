@@ -111,15 +111,28 @@ namespace abb_hardware_interface {
     // flag is exported as a state interface every read cycle so controllers
     // (the force link) can react to disconnects and reconnects.
     has_egm_gpio_ = false;
+    bool has_feedback_sequence = false;
+    bool has_feedback_time = false;
     for (const auto &gpio: info_.gpios) {
       for (const auto &si: gpio.state_interfaces) {
         if (gpio.name == "egm" && si.name == "connected") {
           has_egm_gpio_ = true;
         }
+        if (gpio.name == "egm" && si.name == "feedback_sequence") {
+          has_feedback_sequence = true;
+        }
+        if (gpio.name == "egm" && si.name == "feedback_time") {
+          has_feedback_time = true;
+        }
       }
     }
     RCLCPP_INFO(LOGGER, "egm/connected state interface: %s",
                 has_egm_gpio_ ? "exported" : "not in URDF");
+    // Optional pair: sequence number and robot send time (ms) of the EGM
+    // feedback message each read returned, for loop timing records.
+    has_egm_feedback_gpio_ = has_feedback_sequence && has_feedback_time;
+    RCLCPP_INFO(LOGGER, "egm/feedback_sequence and egm/feedback_time state interfaces: %s",
+                has_egm_feedback_gpio_ ? "exported" : "not in URDF");
 
     // Configure EGM
     RCLCPP_INFO(LOGGER, "Configuring EGM interface...");
@@ -272,6 +285,12 @@ namespace abb_hardware_interface {
 
     // Only update values if connected.
     if (egm_connected_) {
+      if (has_egm_feedback_gpio_) {
+        const auto &header = motion_data_.groups[0].egm_channel_data.input.header();
+        set_state("egm/feedback_sequence", static_cast<double>(header.sequence_number()));
+        set_state("egm/feedback_time", static_cast<double>(header.time_stamp()));
+      }
+
       // Update force/torque measurements
       for (int i = 0; i < motion_data_.groups[0].egm_channel_data.input.mutable_measuredforce()->force_size(); i++) {
         urcl_ft_sensor_measurements_[i] = motion_data_.groups[0].egm_channel_data.input.mutable_measuredforce()->
